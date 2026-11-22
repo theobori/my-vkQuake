@@ -157,6 +157,7 @@ copy "$(SolutionDir)\..\curl\curl-LICENSE.txt" "$(TargetDir)"</Command>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
+<<<<<<< HEAD
     <ClCompile Include="..\..\Quake\renderer\draw.c" />
     <ClCompile Include="..\..\Quake\renderer\fog.c" />
     <ClCompile Include="..\..\Quake\renderer\heap.c" />
@@ -197,6 +198,37 @@ copy "$(SolutionDir)\..\curl\curl-LICENSE.txt" "$(TargetDir)"</Command>
     <ClCompile Include="..\..\Quake\platform\main.c" />
     <ClCompile Include="..\..\Quake\core\mathlib.c" />
     <ClCompile Include="..\..\Quake\core\mdfour.c">
+=======
+    <ClCompile Include="..\..\Quake\gl_draw.c" />
+    <ClCompile Include="..\..\Quake\gl_fog.c" />
+    <ClCompile Include="..\..\Quake\gl_heap.c" />
+    <ClCompile Include="..\..\Quake\gl_mesh.c" />
+    <ClCompile Include="..\..\Quake\gl_model.c" />
+    <ClCompile Include="..\..\Quake\gl_refrag.c" />
+    <ClCompile Include="..\..\Quake\gl_rlight.c" />
+    <ClCompile Include="..\..\Quake\gl_rmain.c" />
+    <ClCompile Include="..\..\Quake\gl_rmisc.c" />
+    <ClCompile Include="..\..\Quake\r_passes.c" />
+    <ClCompile Include="..\..\Quake\gl_screen.c" />
+    <ClCompile Include="..\..\Quake\gl_sky.c" />
+    <ClCompile Include="..\..\Quake\gl_texmgr.c" />
+    <ClCompile Include="..\..\Quake\gl_vidsdl.c" />
+    <ClCompile Include="..\..\Quake\gl_warp.c" />
+    <ClCompile Include="..\..\Quake\hash_map.c" />
+    <ClCompile Include="..\..\Quake\host.c" />
+    <ClCompile Include="..\..\Quake\host_cmd.c" />
+    <ClCompile Include="..\..\Quake\image.c" />
+    <ClCompile Include="..\..\Quake\json.c" />
+    <ClCompile Include="..\..\Quake\in_sdl.c" />
+    <ClCompile Include="..\..\Quake\in_sdl2.c" />
+    <ClCompile Include="..\..\Quake\in_sdl3.c" />
+    <ClCompile Include="..\..\Quake\keys.c" />
+    <ClCompile Include="..\..\Quake\main_sdl.c" />
+    <ClCompile Include="..\..\Quake\mathlib.c" />
+    <ClCompile Include="..\..\Quake\statistics.c" />
+    <ClCompile Include="..\..\Quake\uuid4.c" />
+    <ClCompile Include="..\..\Quake\mdfour.c">
+>>>>>>> 3e2a5b94 (Add my statistics feature)
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
@@ -1192,6 +1224,8 @@ copy "$(SolutionDir)\..\curl\curl-LICENSE.txt" "$(TargetDir)"</Command>
     <ClInclude Include="..\..\Quake\server\world.h" />
     <ClInclude Include="..\..\Quake\net\wsaerror.h" />
     <ClInclude Include="..\..\Shaders\shaders.h" />
+    <ClInclude Include="..\..\Shaders\statistics.h" />
+    <ClInclude Include="..\..\Shaders\uuid4.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\vkQuake.rc" />

@@ -326,6 +326,8 @@ srcs = [
     'Quake/sound/mix.c',
     'Quake/sound/umx.c',
     'Quake/sound/wave.c',
+    'Quake/statistics.c',
+    'Quake/uuid4.c',
     run_generate_embedded_pak,
 ]
 
@@ -504,6 +506,10 @@ endif
 
 if get_option('do_userdirs').enabled()
     cflags += '-DDO_USERDIRS=1'
+endif
+
+if get_option('statistics_debug').enabled()
+    cflags += '-DSTATISTICS_DEBUG'
 endif
 
 incdirs = [

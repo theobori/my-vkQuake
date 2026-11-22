@@ -31,8 +31,12 @@
               libopus
               libvorbis
               libx11
+              libjack2
               opusfile
               vulkan-loader
+              llvmPackages_19.clang-tools
+              cmake
+              curl
             ]
             ++ lib.optionals stdenv.hostPlatform.isDarwin [
               moltenvk

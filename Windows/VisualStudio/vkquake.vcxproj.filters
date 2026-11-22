@@ -424,6 +424,12 @@
     <ClCompile Include="..\..\Quake\quakec\extensions.c">
       <Filter>QuakeC</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Quake\statistics.c">
+      <Filter>Main</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Quake\uuid4.c">
+      <Filter>Main</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Shaders\Compiled\Debug\world.vert.c">
       <Filter>Shaders\Debug\World</Filter>
     </ClCompile>
@@ -1217,6 +1223,12 @@
     </ClInclude>
     <ClInclude Include="..\..\Quake\platform\steam.h">
       <Filter>Platform</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Quake\statistics.h">
+      <Filter>Main</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Quake\uuid4.h">
+      <Filter>Main</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

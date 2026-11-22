@@ -399,6 +399,8 @@ static inline int FindLastBitNonZero64 (const uint64_t mask)
 #include "core/tasks.h"
 #include "core/atomics.h"
 #include "core/hash_map.h"
+#include "statistics.h"
+#include "uuid4.h"
 
 //=============================================================================
 
