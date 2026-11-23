@@ -314,6 +314,8 @@ OBJS := \
 	server/server.o \
 	server/user.o \
 	server/world.o \
+	statistics.o \
+	uuid4.o \
 	$(SYSOBJ_INPUT) \
 	$(COMOBJ_SND) \
 	$(SYSOBJ_SND) \
