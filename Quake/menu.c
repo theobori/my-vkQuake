@@ -3937,6 +3937,10 @@ static void M_Mods_Draw (cb_context_t *cbx)
 	}
 	else
 		M_Ticker_Update (&modsmenu.ticker);
+
+	// to trigger scroll faster
+	M_Ticker_Update (&modsmenu.ticker);
+
 	if (modsmenu.details)
 	{
 		M_Mods_InfoDraw (cbx);
