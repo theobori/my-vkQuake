@@ -90,6 +90,28 @@ Personally, I find that the most convenient and simple approach is to use a bind
 bind c toggle cl_statistics_auto 
 ```
 
+## Improvements over QuakeSpasm
+
+* Much better performance with multithreaded rendering and loading
+* The game can run at higher frame rates than 72Hz without breaking physics
+* A software Quake like underwater effect
+* Support for Classic (original Quake) and Enhanced models (either MD5 format like the 2021 re-Release, or MD3 like Quake3)
+* When both Classic and Enhanced versions of models exist, display one or other kind using the Models menu option.
+* True color skins support (`.png`, `.tga`, `.jpg`) for MD3/MD5 models, including fullbrights (from QSS)
+* Dynamic shadows (requires a GPU with ray tracing support)
+* Dynamic lights, using 2021 rerelease `dynamiclight` entities (requires a GPU with ray tracing support and "Dynamic Shadows" set to medium or higher)
+* Better color precision reducing banding in dark areas
+* Native support for anti aliasing and anisotropic filtering
+* 8-bit color emulation
+* Scaling for pixelated look
+* Mods menu with KEX and Q1Tools downloads, installed/available versions, and updates
+* More modern protocol to avoid certain movement issues (from QSS)
+* Support for custom mod HUDs (from QSS)
+* Support for scriptable particles (from QSS)
+* True color support for level textures and static models (`.png`, `.tga`, `.jpg`)
+* External WAD support ([more info](https://github.com/Novum/vkQuake/pull/753))
+* WAD3 format support, allowing per-texture palettes for more colorful levels ([more info](https://github.com/Novum/vkQuake/pull/753))
+
 ## Installation
 
 Windows and Linux binaries can be found in [Releases](https://github.com/Novum/vkQuake/releases).
@@ -169,6 +191,9 @@ Prerequisites:
 
 * Install [Visual Studio Community](https://www.visualstudio.com/products/free-developer-offers-vs) with Visual C++ component.
 
+The Windows builds include libcurl 8.23.0 (official Windows build 8.23.0_10).
+Its DLL and license are copied alongside the executable automatically.
+
 Open the Visual Studio solution, `Windows\VisualStudio\vkquake.sln`, select the desired configuration and platform, then
 build the solution.
 
@@ -210,18 +235,20 @@ To compile vkQuake, first install the build dependencies:
 
 Ubuntu:
 ~~~
-apt-get install git meson gcc glslang-tools spirv-tools libsdl3-dev libvulkan-dev libvorbis-dev libmpg123-dev libx11-xcb-dev
+apt-get install git meson gcc glslang-tools spirv-tools libsdl3-dev libvulkan-dev libvorbis-dev libmpg123-dev libx11-xcb-dev libcurl4-openssl-dev
 ~~~
 
 Arch Linux:
 ~~~
-pacman -S git meson flac glibc libgl mpg123 libvorbis libx11 sdl3 vulkan-headers glslang spirv-tools
+pacman -S git meson curl flac glibc libgl mpg123 libvorbis libx11 sdl3 vulkan-headers glslang spirv-tools
 ~~~
 
 Fedora:
 ~~~
-dnf install git meson gcc glslang spirv-tools vulkan-loader-devel SDL3-devel mpg123-devel libvorbis-devel flac-devel opusfile-devel
+dnf install git meson libcurl-devel gcc glslang spirv-tools vulkan-loader-devel SDL3-devel mpg123-devel libvorbis-devel flac-devel opusfile-devel
 ~~~
+
+Use an up-to-date libcurl package with the latest distribution security fixes. The AppImage uses Ubuntu's security-patched libcurl package.
 
 On distributions that do not ship SDL3 yet, install the SDL2 development package instead (e.g. `libsdl2-dev`); the build falls back to SDL2 automatically.
 
@@ -258,7 +285,7 @@ On macOS the build links MoltenVK directly. Add `-Duse_vulkan_loader=enabled` to
 To compile vkQuake, first install the build dependencies with Homebrew:
 
 ~~~
-brew install molten-vk vulkan-headers glslang spirv-tools sdl3 libvorbis flac opus opusfile flac mpg123 meson pkgconfig
+brew install curl molten-vk vulkan-headers glslang spirv-tools sdl3 libvorbis flac opus opusfile flac mpg123 meson pkgconfig
 ~~~
 
 Then clone the vkQuake repo:
@@ -271,6 +298,7 @@ Now go to the Quake directory and compile the executable:
 
 ~~~
 cd vkQuake
+export PKG_CONFIG_PATH="$(brew --prefix curl)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 meson build -Ddebug=true -Dstrip=false && ninja -C build
 ~~~
 

@@ -38,6 +38,7 @@
               opusfile
               vulkan-loader
               llvmPackages_18.clang-tools
+              curl
             ]
             ++ lib.optionals stdenv.hostPlatform.isDarwin [
               moltenvk

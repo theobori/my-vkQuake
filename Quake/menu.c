@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 
 #include "quakedef.h"
+#include "addons.h"
 #include "bgmusic.h"
 #include "in_sdl.h"
 #include "r_ssao.h"
@@ -326,6 +327,26 @@ static void M_PixelToMenuCanvasCoord (int *x, int *y)
 	*y = (*y - (glheight - 200 * s) / 2) / s;
 }
 
+typedef struct
+{
+	int x, top, cols, rows, namecols;
+} menulistlayout_t;
+
+static qboolean M_ListLayout (menulistlayout_t *layout)
+{
+	float	 scale = CLAMP (1.0f, M_GetScale (), q_min ((float)glwidth / 320, (float)glheight / 200));
+	// Leave 10% on each side, including the cursor, scrollbar, header and footer.
+	int		 cols = q_max (24, (int)(0.8f * glwidth / scale / CHARACTER_SIZE) - 2);
+	int		 rows = q_max (3, (int)(0.8f * glheight / scale / CHARACTER_SIZE) - 8);
+	qboolean changed = cols != layout->cols || rows != layout->rows;
+	layout->x = 160 - cols * CHARACTER_SIZE / 2;
+	layout->top = 100 - rows * CHARACTER_SIZE / 2;
+	layout->cols = cols;
+	layout->rows = rows;
+	layout->namecols = CLAMP (8, cols * 2 / 5, 32);
+	return changed;
+}
+
 #define MENU_OPTION_STRING (str)
 
 /*
@@ -395,6 +416,51 @@ static void M_PrintWhite (cb_context_t *cbx, int cx, int cy, const char *str)
 		str++;
 		cx += CHARACTER_SIZE;
 	}
+}
+
+// Text helpers from Ironwail's mod info dialog.
+static void M_PrintSubstring (cb_context_t *cbx, int x, int y, const char *text, int numchars, qboolean color)
+{
+	char mask = color ? 0x80 : 0;
+	while (*text && numchars)
+	{
+		Draw_Character (cbx, x, y, *text++ ^ mask);
+		x += 8;
+		--numchars;
+	}
+}
+
+static void M_PrintDotFill (cb_context_t *cbx, int x, int y, const char *text, int cols, qboolean color)
+{
+	char mask = color ? 0x80 : 0;
+	while (*text && cols >= 2)
+	{
+		Draw_Character (cbx, x, y, *text++ ^ mask);
+		x += 8;
+		--cols;
+	}
+	GL_SetCanvasColor (1.f, 1.f, 1.f, 0.375f);
+	while (cols-- > 0)
+	{
+		Draw_Character (cbx, x, y, '.' ^ mask);
+		x += 8;
+	}
+	GL_SetCanvasColor (1.f, 1.f, 1.f, 1.f);
+}
+
+static int M_PrintWordWrap (cb_context_t *cbx, int x, int y, const char *text, int width, int height, qboolean color)
+{
+	int maxcols = width / 8;
+	int maxlines = height / 8;
+	int numlines = 0;
+	while (*text && numlines < maxlines)
+	{
+		const char *line = text;
+		int			len = COM_AdvanceLineWrapped (&text, maxcols);
+		M_PrintSubstring (cbx, x, y + numlines * 8, line, len, color);
+		numlines++;
+	}
+	return numlines;
 }
 
 /*
@@ -575,6 +641,22 @@ static void M_DrawScrollbar (cb_context_t *cbx, int x, int y, float value, float
 	Draw_Character (cbx, x, y + (size - 1) * CHARACTER_SIZE * value, 131 + 256);
 }
 
+static void M_DrawProgressBar (cb_context_t *cbx, int x, int y, int cols, float value)
+{
+	value = CLAMP (0.0f, value, 1.0f);
+	Draw_Character (cbx, x, y, 128);
+	for (int i = 1; i < cols - 1; i++)
+		Draw_Character (cbx, x + i * CHARACTER_SIZE, y, 129);
+	Draw_Character (cbx, x + (cols - 1) * CHARACTER_SIZE, y, 130);
+
+	int filled = (int)((cols - 2) * CHARACTER_SIZE * value);
+	if (filled > 0)
+	{
+		Draw_Fill (cbx, x + CHARACTER_SIZE, y + 3, filled, 1, 98, 1.0f);
+		Draw_Fill (cbx, x + CHARACTER_SIZE, y + 4, filled, 1, 104, 1.0f);
+	}
+}
+
 /*
 ================
 M_DrawCheckbox
@@ -599,6 +681,11 @@ M_ToggleMenu_f
 */
 void M_ToggleMenu_f (void)
 {
+	if (key_dest == key_menu && m_state == m_moddownload)
+	{
+		M_Keydown (K_ESCAPE, false);
+		return;
+	}
 	M_MenuChanged ();
 
 	if (key_dest == key_menu)
@@ -766,6 +853,28 @@ void M_Mouse_UpdateCursor (int *cursor, int left, int right, int top, int item_h
 		if (m_mouse_moved)
 			*cursor = index;
 	}
+}
+
+static int M_ButtonWidth (const char *text)
+{
+	// Text boxes use two-character tiles; include padding before rounding up.
+	int cols = ((int)strlen (text) + 3) & ~1;
+	return (cols + 2) * CHARACTER_SIZE;
+}
+
+static qboolean M_Mouse_InButton (int x, int y, const char *text)
+{
+	return M_Mouse_InRect (x, x + M_ButtonWidth (text) - 1, y - 8, y + 15);
+}
+
+static void M_DrawButton (cb_context_t *cbx, int x, int y, const char *text, int *cursor, int index)
+{
+	int width = M_ButtonWidth (text);
+	M_DrawTextBox (cbx, x, y - 8, width / CHARACTER_SIZE - 2, 1);
+	M_Print (cbx, x + (width - (int)strlen (text) * CHARACTER_SIZE) / 2, y, text);
+	M_Mouse_UpdateCursor (cursor, x, x + width - 1, y - 8, 23, index);
+	if (*cursor == index)
+		Draw_Character (cbx, x - 8, y, 12 + ((int)(realtime * 4) & 1));
 }
 
 //=============================================================================
@@ -1424,17 +1533,16 @@ static void M_Setup_Draw (cb_context_t *cbx)
 	M_Print (cbx, 64, 80, "Shirt color");
 	M_Print (cbx, 64, 104, "Pants color");
 
-	M_DrawTextBox (cbx, 64, 140 - 8, 14, 1);
-	M_Print (cbx, 72, 140, "Accept Changes");
-
 	p = Draw_CachePic ("gfx/bigbox.lmp");
 	M_DrawTransPic (cbx, 160, 64, p);
 	p = Draw_CachePic ("gfx/menuplyr.lmp");
 	M_DrawTransPicTranslate (cbx, 172, 72, p, setup_top, setup_bottom);
 
-	for (int i = 0; i < 5; ++i)
+	for (int i = 0; i < NUM_SETUP_CMDS - 1; ++i)
 		M_Mouse_UpdateCursor (&setup_cursor, 0, 400, setup_cursor_table[i], 8, i);
-	Draw_Character (cbx, 56, setup_cursor_table[setup_cursor], 12 + ((int)(realtime * 4) & 1));
+	M_DrawButton (cbx, 64, 140, "Accept Changes", &setup_cursor, NUM_SETUP_CMDS - 1);
+	if (setup_cursor != NUM_SETUP_CMDS - 1)
+		Draw_Character (cbx, 56, setup_cursor_table[setup_cursor], 12 + ((int)(realtime * 4) & 1));
 
 	if (setup_cursor == 0)
 		Draw_Character (cbx, 168 + 8 * strlen (setup_hostname), setup_cursor_table[setup_cursor], 10 + ((int)(realtime * 4) & 1));
@@ -3437,25 +3545,216 @@ static void M_Help_Key (int key)
 //=============================================================================
 /* MODS MENU */
 
-#define MAX_MODS_ON_SCREEN MAX_MENU_LINES
+static int mod_loaded_from_menu;
+int		   mods_prev_cursor;
 
-static int				 num_mods = 0;
-static int				 first_mod = 0;
-static int				 mods_cursor = 0;
-int						 mods_prev_cursor = 0;
-static int				 mod_loaded_from_menu = 0;
-static menuticker_t		 m_mods_ticker;
-static filelist_item_t **mods_sorted;
+typedef struct
+{
+	char		   dir[MAX_QPATH];
+	char		   name[128];
+	const addon_t *addon;
+	qboolean	   installed;
+	qboolean	   update;
+	char		   version[64];
+	int			   source;
+} moditem_t;
+
+static struct
+{
+	menulistlayout_t layout;
+	moditem_t		*items;
+	int				 cursor, scroll, prev_cursor;
+	unsigned int	 revision;
+	menuticker_t	 ticker;
+	char			 search[33];
+	double			 search_time, error_time;
+	qboolean		 details, cancelling;
+	int				 action;
+} modsmenu;
+
+static void M_DrawQuakeBar (cb_context_t *cbx, int x, int y, int cols);
+
+static qboolean M_Mods_Selectable (int index)
+{
+	return index >= 0 && index < (int)VEC_SIZE (modsmenu.items) && modsmenu.items[index].dir[0];
+}
+
+static void M_Mods_SetScroll (int scroll)
+{
+	int count = (int)VEC_SIZE (modsmenu.items);
+	modsmenu.scroll = CLAMP (0, scroll, q_max (0, count - modsmenu.layout.rows));
+	int first = modsmenu.scroll;
+	int last = q_min (count - 1, modsmenu.scroll + modsmenu.layout.rows - 1);
+	int cursor = CLAMP (first, modsmenu.cursor, last);
+	for (int i = cursor; i <= last; i++)
+		if (M_Mods_Selectable (i))
+		{
+			modsmenu.cursor = i;
+			return;
+		}
+	for (int i = cursor - 1; i >= first; i--)
+		if (M_Mods_Selectable (i))
+		{
+			modsmenu.cursor = i;
+			return;
+		}
+	modsmenu.cursor = -1;
+}
+
+static void M_Mods_Scroll (void)
+{
+	if (modsmenu.cursor >= 0 && modsmenu.cursor < modsmenu.scroll)
+	{
+		modsmenu.scroll = modsmenu.cursor;
+		while (modsmenu.scroll > 0 && !M_Mods_Selectable (modsmenu.scroll - 1))
+			modsmenu.scroll--;
+	}
+	if (modsmenu.cursor >= modsmenu.scroll + modsmenu.layout.rows)
+		modsmenu.scroll = modsmenu.cursor - modsmenu.layout.rows + 1;
+	modsmenu.scroll = CLAMP (0, modsmenu.scroll, q_max (0, (int)VEC_SIZE (modsmenu.items) - modsmenu.layout.rows));
+}
+
+static qboolean M_Mods_Select (int start, int direction, qboolean wrap, qboolean search)
+{
+	int count = (int)VEC_SIZE (modsmenu.items);
+	if (!wrap)
+		start = CLAMP (0, start, count - 1);
+	for (int i = 0, index = start; i < count; i++, index += direction)
+	{
+		if (index < 0 || index >= count)
+		{
+			if (!wrap)
+				return false;
+			index = index < 0 ? count - 1 : 0;
+		}
+		if (!M_Mods_Selectable (index))
+			continue;
+		moditem_t *item = &modsmenu.items[index];
+		if (search && !q_strcasestr (item->dir, modsmenu.search) && !q_strcasestr (item->name, modsmenu.search))
+			continue;
+		modsmenu.cursor = index;
+		M_Mods_Scroll ();
+		return true;
+	}
+	return false;
+}
 
 static int M_Mods_Compare (const void *a, const void *b)
 {
-	const filelist_item_t *left = *(filelist_item_t *const *)a;
-	const filelist_item_t *right = *(filelist_item_t *const *)b;
-	const char			  *left_name = Modlist_GetFullName (left);
-	const char			  *right_name = Modlist_GetFullName (right);
-	int					   result = q_strcasecmp (left_name ? left_name : left->name, right_name ? right_name : right->name);
+	const moditem_t *left = a, *right = b;
+	int				 result = q_strcasecmp (left->name, right->name);
+	return result ? result : q_strcasecmp (left->dir, right->dir);
+}
 
-	return result ? result : q_strcasecmp (left->name, right->name);
+static void M_Mods_Heading (const char *text)
+{
+	moditem_t item = {0};
+	q_strlcpy (item.name, text, sizeof (item.name));
+	VEC_PUSH (modsmenu.items, item);
+}
+
+static void M_Mods_Build (qboolean reset)
+{
+	M_ListLayout (&modsmenu.layout);
+	char selected[MAX_QPATH] = "";
+	int	 selected_source = -1;
+	if (!reset && M_Mods_Selectable (modsmenu.cursor))
+	{
+		const moditem_t *item = &modsmenu.items[modsmenu.cursor];
+		q_strlcpy (selected, item->dir, sizeof (selected));
+		selected_source = item->source;
+	}
+	VEC_CLEAR (modsmenu.items);
+	for (int source = 0; source <= ADDON_SOURCE_COUNT; source++)
+	{
+		moditem_t *section = NULL;
+		qboolean   installed = source == ADDON_SOURCE_COUNT;
+		if (!installed)
+		{
+			int			   count;
+			const addon_t *addons = Addons_List (source, &count);
+			for (int i = 0; i < count; i++)
+			{
+				if (Addons_FindInstalled (&addons[i]))
+					continue;
+				moditem_t item = {0};
+				q_strlcpy (item.dir, addons[i].dir, sizeof (item.dir));
+				q_strlcpy (item.name, addons[i].name, sizeof (item.name));
+				item.addon = &addons[i];
+				item.source = source;
+				VEC_PUSH (section, item);
+			}
+		}
+		else
+		{
+			for (filelist_item_t *local = modlist; local; local = local->next)
+			{
+				moditem_t	item = {0};
+				char		revision[17];
+				const char *name = Modlist_GetFullName (local);
+				q_strlcpy (item.dir, local->name, sizeof (item.dir));
+				q_strlcpy (item.name, name ? name : local->name, sizeof (item.name));
+				item.installed = true;
+				item.source = Addons_InstalledInfo (item.dir, item.version, sizeof (item.version), revision);
+				for (int provider = 0; provider < ADDON_SOURCE_COUNT && !item.addon; provider++)
+				{
+					if (item.source >= 0 && provider != item.source)
+						continue;
+					int			   count;
+					const addon_t *addons = Addons_List (provider, &count);
+					for (int i = 0; i < count; i++)
+						if (Addons_FindInstalled (&addons[i]) == local)
+						{
+							item.addon = &addons[i];
+							item.update = item.source == provider && strcmp (revision, addons[i].revision);
+							q_strlcpy (item.name, addons[i].name, sizeof (item.name));
+							break;
+						}
+				}
+				VEC_PUSH (section, item);
+			}
+		}
+		if (!installed || VEC_SIZE (section))
+		{
+			if (VEC_SIZE (section) > 1)
+				qsort (section, VEC_SIZE (section), sizeof (*section), M_Mods_Compare);
+			if (VEC_SIZE (modsmenu.items))
+				M_Mods_Heading ("");
+			M_Mods_Heading (installed ? "\35\36\37 Installed \35\36\37" : va ("\35\36\37 %s downloads \35\36\37", Addons_SourceName (source)));
+			M_Mods_Heading ("");
+			for (size_t i = 0; i < VEC_SIZE (section); i++)
+				VEC_PUSH (modsmenu.items, section[i]);
+		}
+		VEC_FREE (section);
+	}
+	modsmenu.cursor = -1;
+	if (reset)
+	{
+		modsmenu.scroll = 0;
+		modsmenu.search[0] = 0;
+		modsmenu.details = false;
+	}
+	for (size_t i = 0; i < VEC_SIZE (modsmenu.items); i++)
+		if (selected[0] && selected_source == modsmenu.items[i].source && !q_strcasecmp (selected, modsmenu.items[i].dir))
+			modsmenu.cursor = (int)i;
+	if (modsmenu.cursor < 0)
+	{
+		modsmenu.details = false;
+		M_Mods_Select (0, 1, false, false);
+	}
+	if (M_Mods_Selectable (modsmenu.cursor) && !modsmenu.items[modsmenu.cursor].update)
+		modsmenu.action = 0;
+	modsmenu.revision = Addons_Revision ();
+	M_Ticker_Init (&modsmenu.ticker);
+	M_Mods_Scroll ();
+}
+
+static void M_Mods_Sync (void)
+{
+	if (M_ListLayout (&modsmenu.layout))
+		M_Mods_Scroll ();
+	if (modsmenu.revision != Addons_Revision ())
+		M_Mods_Build (false);
 }
 
 static void M_Menu_Mods_f (void)
@@ -3465,105 +3764,381 @@ static void M_Menu_Mods_f (void)
 	key_dest = key_menu;
 	m_state = m_mods;
 	m_entersound = true;
-	num_mods = 0;
-	VEC_CLEAR (mods_sorted);
-	for (filelist_item_t *item = modlist; item; item = item->next)
-	{
-		VEC_PUSH (mods_sorted, item);
-		++num_mods;
-	}
-	if (num_mods > 1)
-		qsort (mods_sorted, num_mods, sizeof (*mods_sorted), M_Mods_Compare);
-	first_mod = 0;
-	mods_cursor = 0;
-	mods_prev_cursor = 0;
+	M_Mods_Build (true);
+}
 
-	M_Ticker_Init (&m_mods_ticker);
+/* Ironwail's mod info dialog, with version rows and installed-mod actions. */
+#define MODINFO_HEADERCOLS	   19
+#define MODINFO_INFOCOLS	   (modinfomenu.cols - 2 - MODINFO_HEADERCOLS)
+#define MODINFO_MAXAUTHORLINES 11
+#define MODINFO_BOXMARGIN	   1
+
+static struct
+{
+	int			x, y, cols, lines, authorlines;
+	char		title[36], author[256];
+	const char *notice;
+	const char *version, *newversion;
+} modinfomenu;
+
+static const char *M_Mods_KnownVersion (const char *version)
+{
+	return version[0] && strcmp (version, "Unknown") && strcmp (version, "Unspecified") ? version : NULL;
+}
+
+static void M_Mods_InfoLayout (void)
+{
+	const moditem_t *item = &modsmenu.items[modsmenu.cursor];
+	const addon_t	*addon = item->addon;
+	COM_TintSubstring (item->name, item->name, modinfomenu.title, sizeof (modinfomenu.title));
+	q_strlcpy (modinfomenu.author, addon ? addon->author : "", sizeof (modinfomenu.author));
+	int j = 0;
+	for (int i = 0; modinfomenu.author[i]; i++)
+	{
+		char c = modinfomenu.author[i];
+		if (c == '\n' || c == '\r' || c == '\t')
+			c = ' ';
+		if (c != ' ' || (j > 0 && modinfomenu.author[j - 1] != ' '))
+			modinfomenu.author[j++] = c;
+	}
+	while (j > 0 && modinfomenu.author[j - 1] == ' ')
+		--j;
+	modinfomenu.author[j] = '\0';
+	modinfomenu.notice = Addons_Message ();
+	if (!modinfomenu.notice[0])
+		modinfomenu.notice = NULL;
+	modinfomenu.version = M_Mods_KnownVersion (item->installed ? item->version : addon ? addon->version : "");
+	modinfomenu.newversion = item->update && addon ? M_Mods_KnownVersion (addon->version) : NULL;
+	if (modinfomenu.version && modinfomenu.newversion && !strcmp (modinfomenu.version, modinfomenu.newversion))
+		modinfomenu.newversion = NULL;
+
+	// Ironwail's menu bounds, expressed in vkQuake's menu canvas coordinates.
+	float scale = CLAMP (1.0f, M_GetScale (), q_min ((float)glwidth / 320, (float)glheight / 200));
+	float width = glwidth / scale, height = glheight / scale;
+	int	  menuheight = (int)(q_min (height, 280) + (height - q_min (height, 280)) * 0.5f) & ~7;
+	int	  menuwidth = (int)q_min (q_min (320 + q_max (0, width - 320) * 0.5f, menuheight * 2), 960) & ~15;
+	int	  titlewidth = (int)strlen (modinfomenu.title) * 12 + 16;
+	modinfomenu.cols = CLAMP (320 - 32, titlewidth, menuwidth - 32) / 8;
+	modinfomenu.cols = (modinfomenu.cols + 1) & ~1;
+
+	int infoheight = item->update ? 16 : 0;
+	if (modinfomenu.version)
+		infoheight += 16;
+	if (modinfomenu.newversion)
+		infoheight += 16;
+	if (addon && addon->date[0])
+		infoheight += 16;
+	if (addon && addon->size[0] && (!item->installed || item->update))
+		infoheight += 16;
+	if (modinfomenu.notice)
+		infoheight += 16;
+	infoheight += 12 + 8 + 8; // title + bar + spacing
+	infoheight += 32;		  // action buttons
+	infoheight += MODINFO_BOXMARGIN * 2;
+	int			maxlines = CLAMP (1, (menuheight - infoheight - 8) / 8, MODINFO_MAXAUTHORLINES);
+	const char *str = modinfomenu.author;
+	modinfomenu.authorlines = 0;
+	while (*str && modinfomenu.authorlines < maxlines)
+	{
+		COM_AdvanceLineWrapped (&str, MODINFO_INFOCOLS);
+		modinfomenu.authorlines++;
+	}
+	if (modinfomenu.authorlines)
+		infoheight += modinfomenu.authorlines * 8 + 8;
+	modinfomenu.lines = (infoheight + 7) / 8;
+	modinfomenu.x = (320 - menuwidth) / 2 + (((menuwidth - modinfomenu.cols * 8) / 2) & ~7);
+	modinfomenu.y = (200 - menuheight) / 2 + (((menuheight - infoheight) / 2) & ~7) + MODINFO_BOXMARGIN * 8;
+}
+
+static const char *M_Mods_InfoAction (const moditem_t *item, int action, int *x, int *y)
+{
+	const char *text = !item->installed ? "Install" : action ? "Update" : "Play";
+	*x = 160 + (item->update ? action * 112 - 56 : 0) - M_ButtonWidth (text) / 2;
+	*y = modinfomenu.y + modinfomenu.lines * 8 - 8;
+	return text;
+}
+
+static void M_Mods_InfoDraw (cb_context_t *cbx)
+{
+	const moditem_t *item = &modsmenu.items[modsmenu.cursor];
+	const addon_t	*addon = item->addon;
+	M_Mods_InfoLayout ();
+	int x = modinfomenu.x + 8;
+	int x2 = x + MODINFO_HEADERCOLS * 8;
+	int y = modinfomenu.y;
+	M_DrawTextBox (cbx, x - 24, y - 12, modinfomenu.cols + 2, modinfomenu.lines - 4);
+	int len = (int)strlen (modinfomenu.title);
+	if (len * 10 + 16 > modinfomenu.cols * 8)
+		M_PrintSubstring (cbx, x, y + 2, modinfomenu.title, modinfomenu.cols - 2, false);
+	else
+		Draw_String_Scaled (cbx, x, y, modinfomenu.title, len * 12 + 16 > modinfomenu.cols * 8 ? 1.25f : 1.5f);
+	y += 12;
+	M_DrawQuakeBar (cbx, x - 8, y, modinfomenu.cols);
+	y += 16;
+	if (modinfomenu.author[0])
+	{
+		M_PrintDotFill (cbx, x, y, "Created by", MODINFO_HEADERCOLS, false);
+		y += M_PrintWordWrap (cbx, x2, y, modinfomenu.author, MODINFO_INFOCOLS * 8, modinfomenu.authorlines * 8, false) * 8 + 8;
+	}
+	if (addon && addon->date[0])
+	{
+		M_PrintDotFill (cbx, x, y, "Release date", MODINFO_HEADERCOLS, false);
+		M_PrintWhite (cbx, x2, y, addon->date);
+		y += 16;
+	}
+	if (addon && addon->size[0] && (!item->installed || item->update))
+	{
+		M_PrintDotFill (cbx, x, y, "Download size", MODINFO_HEADERCOLS, false);
+		M_PrintWhite (cbx, x2, y, addon->size);
+		y += 16;
+	}
+	if (item->update)
+	{
+		M_PrintWhite (cbx, x, y, "Update available");
+		y += 16;
+	}
+	if (modinfomenu.version)
+	{
+		M_PrintDotFill (cbx, x, y, item->update ? "Your version" : "Version", MODINFO_HEADERCOLS, false);
+		M_PrintScroll (cbx, x2, y, MODINFO_INFOCOLS * 8, modinfomenu.version, modsmenu.ticker.scroll_time, false);
+		y += 16;
+	}
+	if (modinfomenu.newversion)
+	{
+		M_PrintDotFill (cbx, x, y, "New version", MODINFO_HEADERCOLS, false);
+		M_PrintScroll (cbx, x2, y, MODINFO_INFOCOLS * 8, modinfomenu.newversion, modsmenu.ticker.scroll_time, false);
+		y += 16;
+	}
+	if (modinfomenu.notice)
+		M_PrintScroll (cbx, x, y, (modinfomenu.cols - 2) * 8, modinfomenu.notice, modsmenu.ticker.scroll_time, false);
+	if (m_state == m_moddownload)
+	{
+		int progress = CLAMP (0, Addons_Progress (), 100);
+		y = modinfomenu.y + modinfomenu.lines * 8 - 16;
+		M_DrawProgressBar (cbx, x, y, modinfomenu.cols - 2, progress / 100.0f);
+		const char *status = modsmenu.cancelling ? "Cancelling..." : progress == 100 ? "Installing...  Esc: cancel" : "Downloading...  Esc: cancel";
+		M_PrintWhite (cbx, 160 - (int)strlen (status) * 4, y + 16, status);
+		return;
+	}
+	for (int i = 0; i < (item->update ? 2 : 1); i++)
+	{
+		const char *text = M_Mods_InfoAction (item, i, &x, &y);
+		M_DrawButton (cbx, x, y, text, &modsmenu.action, i);
+	}
 }
 
 static void M_Mods_Draw (cb_context_t *cbx)
 {
-	M_DrawTransPic (cbx, 16, 4, Draw_CachePic ("gfx/qplaque.lmp"));
-	qpic_t *p = Draw_CachePic ("gfx/p_mods.lmp");
-	M_DrawPic (cbx, (320 - p->width) / 2, 4, p);
-	int mod_index = -first_mod;
-	int mods_height = q_min (MAX_MODS_ON_SCREEN, num_mods - first_mod);
-
-	if (mods_prev_cursor != mods_cursor)
+	M_Mods_Sync ();
+	if (modsmenu.prev_cursor != modsmenu.cursor)
 	{
-		mods_prev_cursor = mods_cursor;
-		M_Ticker_Init (&m_mods_ticker);
+		modsmenu.prev_cursor = modsmenu.cursor;
+		M_Ticker_Init (&modsmenu.ticker);
 	}
 	else
-		M_Ticker_Update (&m_mods_ticker);
+		M_Ticker_Update (&modsmenu.ticker);
 
 	// to trigger scroll faster
-	M_Ticker_Update (&m_mods_ticker);
+	M_Ticker_Update (&modsmenu.ticker);
 
-	for (int i = 0; i < num_mods; ++i)
+	if (modsmenu.details)
 	{
-		filelist_item_t *item = mods_sorted[i];
-		if (mod_index >= MAX_MODS_ON_SCREEN)
-			break;
-		if (mod_index >= 0)
-		{
-			const char *fullname = Modlist_GetFullName (item);
-
-			const qboolean selected = (mods_cursor - first_mod == mod_index);
-
-			M_PrintScroll (
-				cbx, MENU_LABEL_X, 32 + mod_index * CHARACTER_SIZE, 32 * CHARACTER_SIZE, fullname ? fullname : item->name,
-				selected ? m_mods_ticker.scroll_time : 0.0, true);
-		}
-		++mod_index;
+		M_Mods_InfoDraw (cbx);
+		return;
 	}
+	M_PrintWhite (cbx, modsmenu.layout.x, modsmenu.layout.top - 28, "Mods");
+	M_DrawQuakeBar (cbx, modsmenu.layout.x - 8, modsmenu.layout.top - 16, modsmenu.layout.namecols + 1);
+	M_DrawQuakeBar (cbx, modsmenu.layout.x + modsmenu.layout.namecols * 8, modsmenu.layout.top - 16, modsmenu.layout.cols - modsmenu.layout.namecols + 1);
+	for (int row = 0; row < modsmenu.layout.rows; row++)
+	{
+		int index = modsmenu.scroll + row;
+		if (index >= (int)VEC_SIZE (modsmenu.items))
+			break;
+		const moditem_t *item = &modsmenu.items[index];
+		int				 y = modsmenu.layout.top + row * 8;
+		if (!item->dir[0])
+		{
+			M_PrintWhite (cbx, modsmenu.layout.x + (modsmenu.layout.cols - (int)strlen (item->name)) * 4, y, item->name);
+			continue;
+		}
+		char label[128], name[256];
+		COM_TintSubstring (item->dir, modsmenu.search, label, sizeof (label));
+		M_PrintScroll (cbx, modsmenu.layout.x, y, (modsmenu.layout.namecols - 1) * 8, label, 0, true);
+		if (item->update)
+			q_snprintf (name, sizeof (name), "[Update] %s", item->name);
+		else
+			COM_TintSubstring (item->name, modsmenu.search, name, sizeof (name));
+		M_PrintScroll (
+			cbx, modsmenu.layout.x + modsmenu.layout.namecols * 8, y, (modsmenu.layout.cols - modsmenu.layout.namecols) * 8, name,
+			index == modsmenu.cursor ? modsmenu.ticker.scroll_time : 0, true);
+		M_Mouse_UpdateCursor (&modsmenu.cursor, modsmenu.layout.x, modsmenu.layout.x + modsmenu.layout.cols * 8, y, 8, index);
+	}
+	if (modsmenu.cursor >= 0)
+		Draw_Character (cbx, modsmenu.layout.x - 8, modsmenu.layout.top + (modsmenu.cursor - modsmenu.scroll) * 8, 12 + ((int)(realtime * 4) & 1));
+	int overflow = (int)VEC_SIZE (modsmenu.items) - modsmenu.layout.rows;
+	if (overflow > 0)
+		M_DrawScrollbar (
+			cbx, modsmenu.layout.x + modsmenu.layout.cols * 8, modsmenu.layout.top + 8, (float)modsmenu.scroll / overflow, modsmenu.layout.rows - 2);
+	int footer = modsmenu.layout.top + modsmenu.layout.rows * 8 + 12;
+	if (modsmenu.search[0] && realtime - modsmenu.search_time > 4.0)
+		modsmenu.search[0] = 0;
+	if (modsmenu.search[0])
+	{
+		int len = (int)strlen (modsmenu.search);
+		int ofs = q_max (0, len + 1 - modsmenu.layout.namecols);
+		M_DrawTextBox (cbx, modsmenu.layout.x - 8, footer - 8, modsmenu.layout.namecols, 1);
+		M_PrintWhite (cbx, modsmenu.layout.x, footer, modsmenu.search + ofs);
+		Draw_Character (cbx, modsmenu.layout.x + (len - ofs) * 8, footer, realtime < modsmenu.error_time ? 11 : 10 + ((int)(realtime * 4) & 1));
+	}
+	else
+		M_Print (cbx, modsmenu.layout.x, footer, "Enter: select");
+	M_PrintScroll (cbx, modsmenu.layout.x, footer + 12, modsmenu.layout.cols * 8, Addons_Message (), modsmenu.ticker.scroll_time, true);
+}
 
-	M_Mouse_UpdateListCursor (&mods_cursor, 12, 400, 32, CHARACTER_SIZE, mods_height, first_mod);
-	Draw_Character (cbx, MENU_CURSOR_X, 32 + (mods_cursor - first_mod) * CHARACTER_SIZE, 12 + ((int)(realtime * 4) & 1));
-	if (num_mods > MAX_MODS_ON_SCREEN)
-		M_DrawScrollbar (cbx, MENU_SCROLLBAR_X, 32 + 8, (float)(first_mod) / (float)(num_mods - MAX_MODS_ON_SCREEN), MAX_MODS_ON_SCREEN - 2);
+static void M_Mods_Char (int key)
+{
+	if (modsmenu.details || key < 32 || key > 126)
+		return;
+	size_t len = strlen (modsmenu.search);
+	if (len >= sizeof (modsmenu.search) - 1 || (!len && key == ' '))
+		return;
+	modsmenu.search[len] = (char)key;
+	modsmenu.search[len + 1] = 0;
+	if (!M_Mods_Select (modsmenu.cursor, 1, true, true))
+	{
+		modsmenu.search[len] = 0;
+		modsmenu.error_time = realtime + 0.5;
+	}
+	modsmenu.search_time = realtime;
 }
 
 static void M_Mods_Key (int key)
 {
-	if (M_Ticker_Key (&m_mods_ticker, key))
-		return;
-
-	if (M_HandleScrollBarKeys (key, &mods_cursor, &first_mod, num_mods, MAX_MODS_ON_SCREEN))
-		return;
-
-	switch (key)
+	M_Mods_Sync ();
+	if (key == K_ESCAPE || key == K_BBUTTON || key == K_MOUSE2)
 	{
-	case K_MOUSE2:
-	case K_ESCAPE:
-	case K_BBUTTON:
-		M_Menu_Main_f ();
-		break;
-
-	case K_MOUSE1:
-	case K_ENTER:
-	case K_KP_ENTER:
-	case K_ABUTTON:
-		if (mods_cursor < num_mods)
+		if (modsmenu.details)
+			modsmenu.details = false;
+		else if (modsmenu.search[0])
+			modsmenu.search[0] = 0;
+		else
+			M_Menu_Main_f ();
+		m_entersound = true;
+		return;
+	}
+	if (!modsmenu.details)
+	{
+		int overflow = (int)VEC_SIZE (modsmenu.items) - modsmenu.layout.rows;
+		if (key == K_MOUSE1 && M_InScrollbar () && overflow > 0 && !slider_grab)
 		{
-			Cbuf_AddText ("game \"");
-			Cbuf_AddText (mods_sorted[mods_cursor]->name);
-			Cbuf_AddText ("\"\n");
-			mod_loaded_from_menu = 1;
-			m_state = m_main;
+			scrollbar_grab = true;
+			int mouse = CLAMP (scrollbar_y + 8, m_mouse_y, scrollbar_y + scrollbar_size - 8);
+			M_Mods_SetScroll ((int)((float)(mouse - scrollbar_y - 8) / (scrollbar_size - 16) * overflow + 0.5f));
+			return;
 		}
-		break;
+		if (key == K_MWHEELUP || key == K_MWHEELDOWN)
+		{
+			M_Mods_SetScroll (modsmenu.scroll + (key == K_MWHEELUP ? -3 : 3));
+			return;
+		}
+		if (key == K_BACKSPACE)
+		{
+			size_t len = strlen (modsmenu.search);
+			if (len)
+				modsmenu.search[len - 1] = 0;
+			modsmenu.search_time = realtime;
+			return;
+		}
+		if (key == K_UPARROW || key == K_DOWNARROW || key == K_PGUP || key == K_PGDN || key == K_HOME || key == K_END)
+		{
+			int		 direction = key == K_UPARROW || key == K_PGUP || key == K_END ? -1 : 1;
+			int		 start = modsmenu.cursor + direction;
+			qboolean wrap = key == K_UPARROW || key == K_DOWNARROW;
+			if (key == K_HOME)
+				start = 0;
+			if (key == K_END)
+				start = (int)VEC_SIZE (modsmenu.items) - 1;
+			if (key == K_PGUP || key == K_PGDN)
+				start = modsmenu.cursor + direction * (modsmenu.layout.rows - 1);
+			if (M_Mods_Select (start, direction, wrap, modsmenu.search[0] != 0))
+				S_LocalSound ("misc/menu1.wav");
+			modsmenu.search_time = realtime;
+			return;
+		}
+		if (M_Ticker_Key (&modsmenu.ticker, key))
+			return;
+	}
+	if (!M_Mods_Selectable (modsmenu.cursor))
+		return;
+	const moditem_t *item = &modsmenu.items[modsmenu.cursor];
+	const addon_t	*addon = item->addon;
+	if (modsmenu.details && item->update && (key == K_LEFTARROW || key == K_RIGHTARROW))
+	{
+		modsmenu.action ^= 1;
+		S_LocalSound ("misc/menu1.wav");
+		return;
+	}
+	if (key != K_ENTER && key != K_KP_ENTER && key != K_ABUTTON && key != K_MOUSE1)
+		return;
+	if (modsmenu.details && key == K_MOUSE1)
+	{
+		int x, y;
+		M_Mods_InfoLayout ();
+		const char *text = M_Mods_InfoAction (item, modsmenu.action, &x, &y);
+		if (!M_Mouse_InButton (x, y, text))
+			return;
+	}
+	if (!item->dir[0])
+		return;
+	if (!modsmenu.details && (!item->installed || item->update))
+	{
+		modsmenu.action = item->update;
+		modsmenu.details = true;
+		modsmenu.search[0] = 0;
+		M_MenuChanged ();
+	}
+	else if (addon && (!item->installed || (item->update && modsmenu.action)))
+	{
+		if (Addons_Install (addon))
+		{
+			m_state = m_moddownload;
+			modsmenu.cancelling = false;
+			M_MenuChanged ();
+		}
+		m_entersound = true;
+	}
+	else if (item->installed)
+	{
+		Cbuf_AddText (va ("game \"%s\"\n", item->dir));
+		mod_loaded_from_menu = 1;
+		M_Menu_Main_f ();
+	}
+}
+
+static void M_ModDownload_Draw (cb_context_t *cbx)
+{
+	if (!Addons_Installing ())
+	{
+		m_state = m_mods;
+		M_MenuChanged ();
+		M_Mods_Draw (cbx);
+		return;
+	}
+	M_Ticker_Update (&modsmenu.ticker);
+	M_Mods_InfoDraw (cbx);
+}
+
+static void M_ModDownload_Key (int key)
+{
+	if (!modsmenu.cancelling && (key == K_ESCAPE || key == K_BBUTTON || key == K_MOUSE2))
+	{
+		Addons_Cancel ();
+		modsmenu.cancelling = true;
 	}
 }
 
 //=============================================================================
 /* MAPS MENU (from Ironwail) */
-
-#define MAPLIST_X		 8
-#define MAPLIST_TOP		 32
-#define MAPLIST_COLS	 (38 + 6)
-#define MAPLIST_NAMECOLS (14 + 4)
-#define MAPLIST_VIEWSIZE 19
 
 /*
 ================
@@ -3608,13 +4183,14 @@ typedef struct
 
 static struct
 {
-	int			 cursor;
-	int			 scroll;
-	int			 numitems;
-	int			 mapcount; // not all items represent actual maps!
-	int			 prev_cursor;
-	menuticker_t ticker;
-	mapitem_t	*items;
+	int				 cursor;
+	int				 scroll;
+	int				 numitems;
+	int				 mapcount; // not all items represent actual maps!
+	int				 prev_cursor;
+	menuticker_t	 ticker;
+	menulistlayout_t layout;
+	mapitem_t		*items;
 	struct
 	{
 		int	 len;
@@ -3691,7 +4267,7 @@ static void M_Maps_ClearSearch (void)
 
 static int M_Maps_GetOverflow (void)
 {
-	return mapsmenu.numitems - MAPLIST_VIEWSIZE;
+	return mapsmenu.numitems - mapsmenu.layout.rows;
 }
 
 static void M_Maps_ClampScroll (void)
@@ -3701,24 +4277,33 @@ static void M_Maps_ClampScroll (void)
 
 static void M_Maps_AutoScroll (void)
 {
-	if (mapsmenu.numitems <= MAPLIST_VIEWSIZE)
+	if (mapsmenu.numitems <= mapsmenu.layout.rows)
 		return;
 	if (mapsmenu.cursor < mapsmenu.scroll)
 	{
 		mapsmenu.scroll = mapsmenu.cursor;
 		// show decorations right above the selected item (e.g. a section header)
-		while (mapsmenu.scroll > 0 && mapsmenu.scroll > mapsmenu.cursor - MAPLIST_VIEWSIZE + 1 && !M_Maps_IsSelectable (mapsmenu.scroll - 1))
+		while (mapsmenu.scroll > 0 && mapsmenu.scroll > mapsmenu.cursor - mapsmenu.layout.rows + 1 && !M_Maps_IsSelectable (mapsmenu.scroll - 1))
 			--mapsmenu.scroll;
 	}
-	else if (mapsmenu.cursor >= mapsmenu.scroll + MAPLIST_VIEWSIZE)
-		mapsmenu.scroll = mapsmenu.cursor - MAPLIST_VIEWSIZE + 1;
+	else if (mapsmenu.cursor >= mapsmenu.scroll + mapsmenu.layout.rows)
+		mapsmenu.scroll = mapsmenu.cursor - mapsmenu.layout.rows + 1;
 	M_Maps_ClampScroll ();
+}
+
+static void M_Maps_UpdateLayout (void)
+{
+	if (M_ListLayout (&mapsmenu.layout))
+	{
+		M_Maps_ClampScroll ();
+		M_Maps_AutoScroll ();
+	}
 }
 
 static void M_Maps_CenterCursor (void)
 {
-	if (mapsmenu.cursor >= MAPLIST_VIEWSIZE)
-		mapsmenu.scroll = mapsmenu.cursor - MAPLIST_VIEWSIZE / 2; // keep centered
+	if (mapsmenu.cursor >= mapsmenu.layout.rows)
+		mapsmenu.scroll = mapsmenu.cursor - mapsmenu.layout.rows / 2; // keep centered
 	else
 		mapsmenu.scroll = 0;
 	M_Maps_ClampScroll ();
@@ -3775,8 +4360,8 @@ static void M_Maps_UpdateMouseSelection (void)
 {
 	if (mapsmenu.cursor < mapsmenu.scroll)
 		M_Maps_SelectNextActive (mapsmenu.scroll, 1, false);
-	else if (mapsmenu.cursor >= mapsmenu.scroll + MAPLIST_VIEWSIZE)
-		M_Maps_SelectNextActive (mapsmenu.scroll + MAPLIST_VIEWSIZE - 1, -1, false);
+	else if (mapsmenu.cursor >= mapsmenu.scroll + mapsmenu.layout.rows)
+		M_Maps_SelectNextActive (mapsmenu.scroll + mapsmenu.layout.rows - 1, -1, false);
 }
 
 static void M_Maps_Init (void)
@@ -3818,6 +4403,7 @@ static void M_Maps_Init (void)
 	if (mapsmenu.cursor == -1)
 		mapsmenu.cursor = (active != -1) ? active : 0;
 
+	M_Maps_UpdateLayout ();
 	M_Maps_CenterCursor ();
 
 	mapsmenu.prev_cursor = mapsmenu.cursor;
@@ -3856,6 +4442,7 @@ static void M_Menu_Maps_Cmd_f (void)
 		}
 
 		mapsmenu.cursor = i;
+		M_Maps_UpdateLayout ();
 		M_Maps_CenterCursor ();
 		M_SetSkillMenuMap (mapname);
 		M_Menu_Skill_f ();
@@ -3868,11 +4455,11 @@ static void M_Maps_UpdateMouse (void)
 
 	if (scrollbar_grab || slider_grab)
 		return;
-	if (m_mouse_x < MAPLIST_X - CHARACTER_SIZE || m_mouse_x > MAPLIST_X + MAPLIST_COLS * CHARACTER_SIZE)
+	if (m_mouse_x < mapsmenu.layout.x - CHARACTER_SIZE || m_mouse_x > mapsmenu.layout.x + mapsmenu.layout.cols * CHARACTER_SIZE)
 		return;
 
-	yrel = m_mouse_y - MAPLIST_TOP;
-	numvis = q_min (mapsmenu.scroll + MAPLIST_VIEWSIZE, mapsmenu.numitems) - mapsmenu.scroll;
+	yrel = m_mouse_y - mapsmenu.layout.top;
+	numvis = q_min (mapsmenu.scroll + mapsmenu.layout.rows, mapsmenu.numitems) - mapsmenu.scroll;
 	if (!numvis || yrel < 0)
 		return;
 	i = yrel / CHARACTER_SIZE;
@@ -3933,11 +4520,12 @@ static void M_Maps_Draw (cb_context_t *cbx)
 	int			firstvismap, numvismaps;
 	int			namecols, desccols;
 
+	M_Maps_UpdateLayout ();
 	M_Maps_UpdateMouse ();
 
-	x = MAPLIST_X;
-	cols = MAPLIST_COLS;
-	namecols = MAPLIST_NAMECOLS;
+	x = mapsmenu.layout.x;
+	cols = mapsmenu.layout.cols;
+	namecols = mapsmenu.layout.namecols;
 	desccols = cols - 1 - namecols;
 
 	if (mapsmenu.prev_cursor != mapsmenu.cursor)
@@ -3951,16 +4539,16 @@ static void M_Maps_Draw (cb_context_t *cbx)
 	// to trigger scroll faster
 	M_Ticker_Update (&mapsmenu.ticker);
 
-	M_PrintWhite (cbx, x, CHARACTER_SIZE, "Levels");
-	M_DrawQuakeBar (cbx, x - CHARACTER_SIZE, 16, namecols + 1);
-	M_DrawQuakeBar (cbx, x + namecols * CHARACTER_SIZE, 16, cols + 1 - namecols);
+	M_PrintWhite (cbx, x, mapsmenu.layout.top - 24, "Levels");
+	M_DrawQuakeBar (cbx, x - CHARACTER_SIZE, mapsmenu.layout.top - 16, namecols + 1);
+	M_DrawQuakeBar (cbx, x + namecols * CHARACTER_SIZE, mapsmenu.layout.top - 16, cols + 1 - namecols);
 
-	y = MAPLIST_TOP;
+	y = mapsmenu.layout.top;
 
 	firstvismap = -1;
 	numvismaps = 0;
 	firstvis = mapsmenu.scroll;
-	numvis = q_min (firstvis + MAPLIST_VIEWSIZE, mapsmenu.numitems) - firstvis;
+	numvis = q_min (firstvis + mapsmenu.layout.rows, mapsmenu.numitems) - firstvis;
 	for (i = 0; i < numvis; i++)
 	{
 		int				 idx = i + firstvis;
@@ -3992,8 +4580,9 @@ static void M_Maps_Draw (cb_context_t *cbx)
 			{
 				if (!message) // still parsing, show a fully dotted line
 				{
-					memset (buf, '.' | 0x80, desccols);
-					buf[desccols] = '\0';
+					int dots = q_min (desccols, (int)sizeof (buf) - 1);
+					memset (buf, '.' | 0x80, dots);
+					buf[dots] = '\0';
 				}
 				else if (mapsmenu.search.len > 0)
 					COM_TintSubstring (message, mapsmenu.search.text, buf, sizeof (buf));
@@ -4020,23 +4609,24 @@ static void M_Maps_Draw (cb_context_t *cbx)
 	}
 
 	str = va ("%d-%d of %d", firstvismap + 1, firstvismap + numvismaps, mapsmenu.mapcount);
-	M_Print (cbx, x + (cols - strlen (str)) * CHARACTER_SIZE, 8, str);
+	M_Print (cbx, x + (cols - strlen (str)) * CHARACTER_SIZE, mapsmenu.layout.top - 24, str);
 
 	if (M_Maps_GetOverflow () > 0)
 	{
 		M_DrawScrollbar (
-			cbx, x + cols * CHARACTER_SIZE - CHARACTER_SIZE, y + CHARACTER_SIZE, (float)mapsmenu.scroll / (float)M_Maps_GetOverflow (), MAPLIST_VIEWSIZE - 2);
+			cbx, x + cols * CHARACTER_SIZE - CHARACTER_SIZE, y + CHARACTER_SIZE, (float)mapsmenu.scroll / (float)M_Maps_GetOverflow (),
+			mapsmenu.layout.rows - 2);
 
 		if (mapsmenu.scroll > 0)
 			M_DrawEllipsisBar (cbx, x, y - CHARACTER_SIZE, cols);
-		if (mapsmenu.scroll + MAPLIST_VIEWSIZE < mapsmenu.numitems)
-			M_DrawEllipsisBar (cbx, x, y + MAPLIST_VIEWSIZE * CHARACTER_SIZE, cols);
+		if (mapsmenu.scroll + mapsmenu.layout.rows < mapsmenu.numitems)
+			M_DrawEllipsisBar (cbx, x, y + mapsmenu.layout.rows * CHARACTER_SIZE, cols);
 	}
 
 	if (mapsmenu.search.len > 0)
 	{
 		int ofs = q_max (0, mapsmenu.search.len + 1 - namecols);
-		int cy = y + MAPLIST_VIEWSIZE * CHARACTER_SIZE + 4;
+		int cy = y + mapsmenu.layout.rows * CHARACTER_SIZE + 4;
 		M_DrawTextBox (cbx, x - CHARACTER_SIZE, cy - CHARACTER_SIZE, namecols, 1);
 		for (i = ofs; i < mapsmenu.search.len; i++)
 			Draw_Character (cbx, x + (i - ofs) * CHARACTER_SIZE, cy, mapsmenu.search.text[i]);
@@ -4105,10 +4695,10 @@ static qboolean M_Maps_ListKey (int key)
 		else
 		{
 			qboolean sel;
-			if (mapsmenu.cursor - mapsmenu.scroll < MAPLIST_VIEWSIZE - 1)
-				sel = M_Maps_SelectNextActive (mapsmenu.scroll + MAPLIST_VIEWSIZE - 1, 1, false);
+			if (mapsmenu.cursor - mapsmenu.scroll < mapsmenu.layout.rows - 1)
+				sel = M_Maps_SelectNextActive (mapsmenu.scroll + mapsmenu.layout.rows - 1, 1, false);
 			else
-				sel = M_Maps_SelectNextActive (mapsmenu.cursor + MAPLIST_VIEWSIZE - 1, 1, false);
+				sel = M_Maps_SelectNextActive (mapsmenu.cursor + mapsmenu.layout.rows - 1, 1, false);
 			if (!sel)
 				M_Maps_SelectNextActive (mapsmenu.numitems - 1, -1, false);
 		}
@@ -4125,7 +4715,7 @@ static qboolean M_Maps_ListKey (int key)
 			if (mapsmenu.cursor > mapsmenu.scroll)
 				sel = M_Maps_SelectNextActive (mapsmenu.scroll, -1, false);
 			else
-				sel = M_Maps_SelectNextActive (mapsmenu.cursor - MAPLIST_VIEWSIZE + 1, -1, false);
+				sel = M_Maps_SelectNextActive (mapsmenu.cursor - mapsmenu.layout.rows + 1, -1, false);
 			if (!sel)
 				M_Maps_SelectNextActive (0, 1, false);
 		}
@@ -4172,6 +4762,7 @@ static qboolean M_Maps_ListKey (int key)
 
 static void M_Maps_Key (int key)
 {
+	M_Maps_UpdateLayout ();
 	if (M_Maps_ListKey (key))
 		return;
 
@@ -4607,11 +5198,7 @@ static void M_LanConfig_Draw (cb_context_t *cbx)
 	}
 	else
 	{
-		M_DrawTextBox (cbx, basex, y - 8, 2, 1);
-		M_Print (cbx, basex + 8, y, "OK");
-		M_Mouse_UpdateCursor (&lan_config_cursor, basex, 320, y, 8, 1);
-		if (lan_config_cursor == 1)
-			Draw_Character (cbx, basex - 8, y, 12 + ((int)(realtime * 4) & 1));
+		M_DrawButton (cbx, basex, y, "OK", &lan_config_cursor, 1);
 		y += 16;
 	}
 
@@ -4942,9 +5529,6 @@ static void M_MPGameOptions_Draw (cb_context_t *cbx)
 	p = Draw_CachePic ("gfx/p_multi.lmp");
 	M_DrawPic (cbx, (320 - p->width) / 2, 4, p);
 
-	M_DrawTextBox (cbx, OPTION_NAMES_CX - 4, 32, 10, 1);
-	M_Print (cbx, OPTION_NAMES_CX + 4, 40, "begin game");
-
 	M_Print (cbx, OPTION_NAMES_CX, 56, "Max players");
 	M_Print (cbx, OPTION_VALUES_CX, 56, va ("%i", maxplayers));
 
@@ -5056,9 +5640,11 @@ static void M_MPGameOptions_Draw (cb_context_t *cbx)
 	}
 
 	// line cursor
-	for (int i = 0; i < NUM_MPGAMEOPTIONS; ++i)
+	for (int i = 1; i < NUM_MPGAMEOPTIONS; ++i)
 		M_Mouse_UpdateCursor (&mpgameoptions_cursor, 0, 400, mpgameoptions_cursor_table[i], 8, i);
-	Draw_Character (cbx, OPTION_NAMES_CX - 8, mpgameoptions_cursor_table[mpgameoptions_cursor], 12 + ((int)(realtime * 4) & 1));
+	M_DrawButton (cbx, OPTION_NAMES_CX, 40, "begin game", &mpgameoptions_cursor, 0);
+	if (mpgameoptions_cursor != 0)
+		Draw_Character (cbx, OPTION_NAMES_CX - 8, mpgameoptions_cursor_table[mpgameoptions_cursor], 12 + ((int)(realtime * 4) & 1));
 
 #undef OPTION_NAMES_CX
 #undef OPTION_VALUES_CX
@@ -5429,6 +6015,7 @@ static void M_Menu_Credits_f (void) {}
 
 void M_Init (void)
 {
+	Addons_Init ();
 	Cmd_AddCommand ("togglemenu", M_ToggleMenu_f);
 
 	Cmd_AddCommand ("menu_main", M_Menu_Main_f);
@@ -5609,6 +6196,10 @@ void M_Draw (cb_context_t *cbx)
 		M_Mods_Draw (cbx);
 		break;
 
+	case m_moddownload:
+		M_ModDownload_Draw (cbx);
+		break;
+
 	case m_maps:
 		M_Maps_Draw (cbx);
 		break;
@@ -5768,6 +6359,10 @@ void M_Keydown (int key, qboolean repeat)
 		M_Mods_Key (key);
 		break;
 
+	case m_moddownload:
+		M_ModDownload_Key (key);
+		break;
+
 	case m_maps:
 		M_Maps_Key (key);
 		break;
@@ -5818,6 +6413,9 @@ void M_Charinput (int key)
 {
 	switch (m_state)
 	{
+	case m_mods:
+		M_Mods_Char (key);
+		return;
 	case m_setup:
 		M_Setup_Char (key);
 		return;
@@ -5839,6 +6437,8 @@ qboolean M_TextEntry (void)
 {
 	switch (m_state)
 	{
+	case m_mods:
+		return !modsmenu.details;
 	case m_setup:
 		return M_Setup_TextEntry ();
 	case m_maps:

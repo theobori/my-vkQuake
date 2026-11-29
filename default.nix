@@ -20,6 +20,7 @@
   copyDesktopItems,
   makeDesktopItem,
   spirv-tools,
+  curl,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "vkquake";
@@ -47,6 +48,7 @@ stdenv.mkDerivation (finalAttrs: {
     libx11
     opusfile
     vulkan-loader
+    curl
   ]
   ++ lib.optionals stdenv.hostPlatform.isDarwin [
     moltenvk
