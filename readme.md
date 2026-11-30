@@ -1,6 +1,6 @@
 # My vkQuake fork
 
-This GitHub repository is my vkQuake fork. The main purpose of my code changes is to add features that allow statistics for each match played to be exported to JSON files and to associate a Quake demo file with each one.
+This GitHub repository is my vkQuake fork. The main purpose of my code changes is to add features that allow statistics for each match played to be exported to JSON files and to associate a Quake demo file with each one. The main purpose of the data generated is primarily to determine which map from which game was completed and when.
 
 ## Statistics
 
@@ -84,10 +84,11 @@ The table below summarizes the Meson options.
 
 ### Recommended usage
 
-Personally, I find that the most convenient and simple approach is to use a bind like the one below.
+Personally, I find that the most convenient and simple approach is to use binds like the ones below.
 
 ```text
-bind c toggle cl_statistics_auto 
+bind c toggle cl_statistics_auto
+bind v statistics_cancel
 ```
 
 ## Improvements over QuakeSpasm
