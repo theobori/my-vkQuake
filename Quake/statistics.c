@@ -469,7 +469,7 @@ static void Statistics_Cancel_f (void)
 	if (!Statistics_Cancel ())
 		Con_Printf ("The statistics production could not been cancel properly\n");
 	else
-		Con_Printf ("The statistics production has been cancel\n");
+		Con_Printf ("The statistics production has been canceled\n");
 }
 
 static void CL_Statistics_Auto_f (cvar_t *var)
@@ -480,10 +480,10 @@ static void CL_Statistics_Auto_f (cvar_t *var)
 	}
 	else
 	{
-		if (!Statistics_Cancel ())
+		if (Statistics_IsProducing () && !Statistics_Cancel ())
 			return;
 
-		Con_Printf ("The statistics automatic production has been canceled and disabled\n");
+		Con_Printf ("The statistics automatic production has been properly disabled\n");
 	}
 }
 
