@@ -75,6 +75,7 @@ static qboolean Statistics_Init (statistics_t *statistics)
 	statistics->deaths = statistics_current_ctx.deaths;
 	statistics->inputs_counters = statistics_current_ctx.inputs_counters;
 	statistics->is_automatically_produced = Statistics_IsAutomatic ();
+	statistics->is_shotgun_start = statistics_current_ctx.is_shotgun_start;
 
 	const char *gamename = COM_GetGameNames (false);
 	if (gamename[0] == 0)
@@ -253,6 +254,7 @@ static void Statistics_Json_GetAsString (statistics_t *statistics, char *out, in
 		"\"is_completed\":%s,"
 		"\"is_automatically_produced\":%s,"
 		"\"deaths\":%u,"
+		"\"is_shotgun_start\":%s,"
 		"\"inputs_counters\":{"
 		"\"jump\":%u,"
 		"\"forward\":%u,"
@@ -264,8 +266,9 @@ static void Statistics_Json_GetAsString (statistics_t *statistics, char *out, in
 		statistics->killed_monsters, statistics->total_monsters, statistics->found_secrets, statistics->total_secrets, statistics->mapname,
 		statistics->levelname, statistics->gamename, statistics->map_time, statistics->current_skill, statistics->demoname, statistics->timestamp,
 		statistics->engine_name_and_ver, statistics->statistics_ver, statistics->is_completed ? "true" : "false",
-		statistics->is_automatically_produced ? "true" : "false", statistics->deaths, statistics->inputs_counters.jump, statistics->inputs_counters.forward,
-		statistics->inputs_counters.moveleft, statistics->inputs_counters.moveright, statistics->inputs_counters.back, statistics->inputs_counters.attack);
+		statistics->is_automatically_produced ? "true" : "false", statistics->deaths, statistics->is_shotgun_start ? "true" : "false",
+		statistics->inputs_counters.jump, statistics->inputs_counters.forward, statistics->inputs_counters.moveleft, statistics->inputs_counters.moveright,
+		statistics->inputs_counters.back, statistics->inputs_counters.attack);
 
 	q_strlcpy (out, mem_string, capacity);
 	Mem_Free (mem_string);
@@ -274,6 +277,13 @@ static void Statistics_Json_GetAsString (statistics_t *statistics, char *out, in
 static qboolean Statistics_IsSingleplayer ()
 {
 	return !isDedicated && cl.gametype == GAME_COOP && cl.maxclients == 1;
+}
+
+static qboolean Statistics_IsShotgunStart ()
+{
+	return (cl.items & IT_SHOTGUN) && (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
+		   (cl.items & IT_GRENADE_LAUNCHER) == 0 && (cl.items & IT_ROCKET_LAUNCHER) == 0 && (cl.items & IT_LIGHTNING) == 0 &&
+		   (cl.items & IT_SUPER_LIGHTNING) == 0 && cl.stats[STAT_HEALTH] == 100 && cl.stats[STAT_AMMO] == 25 && cl.stats[STAT_ARMOR] == 0;
 }
 
 static qboolean Statistics_IsValidMap ()
@@ -315,6 +325,7 @@ static qboolean Statistics_Start (void)
 	memset (&statistics_current_ctx.inputs_counters, 0, sizeof (statistics_inputs_counters_t));
 	statistics_current_ctx.deaths = 0;
 	statistics_current_ctx.is_dead = false;
+	statistics_current_ctx.is_shotgun_start = Statistics_IsShotgunStart ();
 
 	if (!Statistics_Demo_StartRecordWithUniqueName ())
 	{
@@ -582,6 +593,8 @@ static void Statistics_Debug_f (void)
 	Con_Printf ("gametype '%d'\n", cl.gametype);
 	Con_Printf ("statistics_current_ctx.is_automatically_started  %d\n", statistics_current_ctx.is_automatically_started);
 	Con_Printf ("statistics_current_ctx.is_automatically_stopped  %d\n", statistics_current_ctx.is_automatically_stopped);
+	Con_Printf ("current cl weapon%d\n", cl.stats[STAT_ACTIVEWEAPON]);
+	Con_Printf ("is shotgun start%d\n", statistics_current_ctx.is_shotgun_start);
 }
 #endif
 
