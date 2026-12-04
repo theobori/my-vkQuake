@@ -35,6 +35,9 @@ I won't explain each JSON field, I consider their names to be self-explanatory. 
   // will only happens it cl_statistics_auto is set to 1.
   "is_automatically_produced": true,
   "deaths": 2,
+   // it means, the player only have a shotgun and no other weapons, 100 hp, 0 armors and 25 ammos.
+   // Anything else will result to false
+  "is_shotgun_start": false,
   // These counters are set to 0 when the statistics start recording.
   "inputs_counters": {
     "jump": 74,

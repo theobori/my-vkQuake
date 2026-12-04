@@ -24,7 +24,7 @@
 #include <time.h>
 
 #define STATISTICS_JSON_FILENAME_PREFIX "statistics_"
-#define STATISTICS_VER					"1.0"
+#define STATISTICS_VER					"1.1"
 
 typedef struct
 {
@@ -55,6 +55,7 @@ typedef struct
 	qboolean					 is_automatically_produced;
 	unsigned int				 deaths;
 	statistics_inputs_counters_t inputs_counters;
+	qboolean					 is_shotgun_start;
 } statistics_t;
 
 typedef struct
@@ -67,6 +68,8 @@ typedef struct
 	unsigned int				 deaths;
 	qboolean					 is_automatically_started;
 	qboolean					 is_automatically_stopped;
+	qboolean
+		is_shotgun_start; // it means, the player only have a shotgun and no other weapons, 100 hp, 0 armors and 25 ammos. Anything else will result to false.
 } statistics_current_ctx_t;
 
 void					  CL_InitStatistics (void);
