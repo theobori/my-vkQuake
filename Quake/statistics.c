@@ -68,10 +68,10 @@ static qboolean Statistics_Init (statistics_t *statistics)
 	statistics->total_monsters = (int)globalvars->total_monsters;
 	statistics->found_secrets = (int)globalvars->found_secrets;
 	statistics->total_secrets = (int)globalvars->total_secrets;
-	statistics->map_time = statistics_current_ctx.is_completed ? cl.completed_time : cl.time;
+	statistics->map_time = statistics_current_ctx.is_finished ? cl.completed_time : cl.time;
 	statistics->current_skill = current_skill;
 	statistics->timestamp = time (NULL);
-	statistics->is_completed = statistics_current_ctx.is_completed;
+	statistics->is_finished = statistics_current_ctx.is_finished;
 	statistics->deaths = statistics_current_ctx.deaths;
 	statistics->inputs_counters = statistics_current_ctx.inputs_counters;
 	statistics->is_automatically_produced = Statistics_IsAutomatic ();
@@ -251,7 +251,7 @@ static size_t Statistics_Json_GetAsString (statistics_t *statistics, char *out, 
 		"\"timestamp\":%ld,"
 		"\"engine_name_and_ver\":\"%s\","
 		"\"statistics_ver\":\"%s\","
-		"\"is_completed\":%s,"
+		"\"is_finished\":%s,"
 		"\"is_automatically_produced\":%s,"
 		"\"deaths\":%u,"
 		"\"is_shotgun_start\":%s,"
@@ -265,7 +265,7 @@ static size_t Statistics_Json_GetAsString (statistics_t *statistics, char *out, 
 		"}}",
 		statistics->killed_monsters, statistics->total_monsters, statistics->found_secrets, statistics->total_secrets, statistics->mapname,
 		statistics->levelname, statistics->gamename, statistics->map_time, statistics->current_skill, statistics->demoname, statistics->timestamp,
-		statistics->engine_name_and_ver, statistics->statistics_ver, statistics->is_completed ? "true" : "false",
+		statistics->engine_name_and_ver, statistics->statistics_ver, statistics->is_finished ? "true" : "false",
 		statistics->is_automatically_produced ? "true" : "false", statistics->deaths, statistics->is_shotgun_start ? "true" : "false",
 		statistics->inputs_counters.jump, statistics->inputs_counters.forward, statistics->inputs_counters.moveleft, statistics->inputs_counters.moveright,
 		statistics->inputs_counters.back, statistics->inputs_counters.attack);
@@ -323,7 +323,7 @@ static qboolean Statistics_Start (void)
 		return false;
 	}
 
-	statistics_current_ctx.is_completed = false;
+	statistics_current_ctx.is_finished = false;
 	memset (&statistics_current_ctx.inputs_counters, 0, sizeof (statistics_inputs_counters_t));
 	statistics_current_ctx.deaths = 0;
 	statistics_current_ctx.is_dead = false;

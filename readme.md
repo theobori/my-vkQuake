@@ -30,7 +30,7 @@ I won't explain each JSON field, I consider their names to be self-explanatory. 
   "timestamp": 1795465472,
   "engine_name_and_ver": "vkQuake 1.37.1",
   "statistics_ver": "1.0",
-  "is_completed": true,
+  "is_finished": true,
   // True if the statistics recording start and stop is automatic, it
   // will only happens it cl_statistics_auto is set to 1.
   "is_automatically_produced": true,

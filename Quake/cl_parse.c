@@ -2109,7 +2109,7 @@ void CL_ParseServerMessage (void)
 			cl.completed_time = cl.time;
 			vid.recalc_refdef = true; // go to full screen
 			V_RestoreAngles ();
-			Statistics_CurrentCtx_GetPtr ()->is_completed = true;
+			Statistics_CurrentCtx_GetPtr ()->is_finished = true;
 			Statistics_AutoTryStop ();
 			break;
 
@@ -2123,7 +2123,7 @@ void CL_ParseServerMessage (void)
 			Con_LogCenterPrint (str);
 			// johnfitz
 			V_RestoreAngles ();
-			Statistics_CurrentCtx_GetPtr ()->is_completed = true;
+			Statistics_CurrentCtx_GetPtr ()->is_finished = true;
 			Statistics_AutoTryStop ();
 			break;
 
@@ -2137,7 +2137,7 @@ void CL_ParseServerMessage (void)
 			Con_LogCenterPrint (str);
 			// johnfitz
 			V_RestoreAngles ();
-			Statistics_CurrentCtx_GetPtr ()->is_completed = true;
+			Statistics_CurrentCtx_GetPtr ()->is_finished = true;
 			Statistics_AutoTryStop ();
 			break;
 
