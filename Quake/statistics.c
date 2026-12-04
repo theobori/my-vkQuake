@@ -231,7 +231,7 @@ static qboolean Statistics_GetDirectoryPath (statistics_t *statistics, char *out
 	return true;
 }
 
-static void Statistics_Json_GetAsString (statistics_t *statistics, char *out, int capacity)
+static size_t Statistics_Json_GetAsString (statistics_t *statistics, char *out, int capacity)
 {
 	char *mem_string = NULL;
 
@@ -270,8 +270,10 @@ static void Statistics_Json_GetAsString (statistics_t *statistics, char *out, in
 		statistics->inputs_counters.jump, statistics->inputs_counters.forward, statistics->inputs_counters.moveleft, statistics->inputs_counters.moveright,
 		statistics->inputs_counters.back, statistics->inputs_counters.attack);
 
-	q_strlcpy (out, mem_string, capacity);
+	size_t n = q_strlcpy (out, mem_string, capacity);
 	Mem_Free (mem_string);
+
+	return n;
 }
 
 static qboolean Statistics_IsSingleplayer ()
@@ -288,7 +290,8 @@ static qboolean Statistics_IsShotgunStart ()
 
 static qboolean Statistics_IsValidMap ()
 {
-	return strlen (cl.levelname) != 0 && strcmp (cl.mapname, "start") != 0;
+	// return strlen (cl.levelname) != 0 && strcmp (cl.mapname, "start") != 0;
+	return strcmp (cl.mapname, "start") != 0;
 }
 
 static qboolean Statistics_IsPlayerAlive ()
@@ -411,6 +414,53 @@ static qboolean Statistics_Demo_Export (statistics_t *statistics, char *path)
 	return true;
 }
 
+static size_t Statistics_Maps_GetAsString (char *out, int capacity)
+{
+	int				 i;
+	size_t			 n;
+	filelist_item_t *item;
+	char			*out_orig = out;
+
+	const char *gamename = COM_GetGameNames (false);
+	if (gamename[0] == 0)
+	{
+		out += q_strlcpy (out, STATISTICS_MAPS_STR_ID1, strlen (STATISTICS_MAPS_STR_ID1) + 1);
+		return out - out_orig;
+	}
+
+	unsigned int mod_id = com_searchpaths->path_id;
+	for (i = 0; (item = ExtraMaps_NextLevel (&i)) != NULL;)
+	{
+		if (item->path_id != mod_id)
+			continue;
+
+		n = strlen (item->name);
+		if (n == 0)
+			continue;
+
+		out += q_strlcpy (out, item->name, n + 1);
+		out += q_strlcpy (out, "\n", 2);
+	}
+
+	return out - out_orig;
+}
+
+static qboolean Statistics_Maps_Export (char *path)
+{
+	char   maps_str[8192];
+	size_t n = Statistics_Maps_GetAsString (maps_str, sizeof (maps_str));
+
+	if (!Statistics_Com_Writefile (path, maps_str, n))
+	{
+		Con_DWarning ("(statistics_maps_export): Can't write maps to the file '%s'\n", path);
+		return false;
+	}
+
+	Con_DPrintf ("The maps has been written into '%s'\n", path);
+
+	return true;
+}
+
 static qboolean Statistics_Stop (void)
 {
 	if (!Statistics_Demo_StopRecord ())
@@ -434,7 +484,8 @@ static qboolean Statistics_Stop (void)
 	}
 
 	Sys_mkdir (path);
-	char *file_offset = path + strlen (path);
+	char *base_file_offset = path + strlen (path);
+	char *file_offset = base_file_offset;
 	q_strlcpy (file_offset, statistics_current_ctx.demoname, strlen (statistics_current_ctx.demoname) + 1);
 	if (!Statistics_Demo_Export (&statistics, path))
 	{
@@ -448,7 +499,14 @@ static qboolean Statistics_Stop (void)
 
 	if (!Statistics_Json_Export (&statistics, path))
 	{
-		Con_DWarning ("(statistics_stop): Can't export the JSON file\n");
+		Con_DWarning ("(statistics_stop): Can't export the JSON statistics\n");
+		return false;
+	}
+
+	q_strlcpy (base_file_offset, STATISTICS_MAPS_STR_FILENAME, strlen (STATISTICS_MAPS_STR_FILENAME) + 1);
+	if (!Statistics_Maps_Export (path))
+	{
+		Con_DWarning ("(statistics_stop): Can't export the maps list\n");
 		return false;
 	}
 
@@ -591,10 +649,14 @@ static void Statistics_Debug_f (void)
 	Con_Printf ("gametype '%d'\n", cl.gametype);
 	Con_Printf ("gametype '%d'\n", cl.gametype);
 	Con_Printf ("gametype '%d'\n", cl.gametype);
-	Con_Printf ("statistics_current_ctx.is_automatically_started  %d\n", statistics_current_ctx.is_automatically_started);
-	Con_Printf ("statistics_current_ctx.is_automatically_stopped  %d\n", statistics_current_ctx.is_automatically_stopped);
-	Con_Printf ("current cl weapon%d\n", cl.stats[STAT_ACTIVEWEAPON]);
-	Con_Printf ("is shotgun start%d\n", statistics_current_ctx.is_shotgun_start);
+	Con_Printf ("statistics_current_ctx.is_automatically_started %d\n", statistics_current_ctx.is_automatically_started);
+	Con_Printf ("statistics_current_ctx.is_automatically_stopped %d\n", statistics_current_ctx.is_automatically_stopped);
+	Con_Printf ("current cl weapon %d\n", cl.stats[STAT_ACTIVEWEAPON]);
+	Con_Printf ("is shotgun start %d\n", statistics_current_ctx.is_shotgun_start);
+
+	char maps_str[8096];
+	Statistics_Maps_GetAsString (maps_str, sizeof (maps_str));
+	Con_Printf ("maps as string '%s'\n", maps_str);
 }
 #endif
 

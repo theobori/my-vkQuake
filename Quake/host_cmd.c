@@ -388,6 +388,9 @@ static void ExtraMaps_Add (const char *name, const searchpath_t *source)
 			return;
 
 	item = FileList_AddEx (name, sizeof (levelinfo_t), &extralevels);
+	if (source)
+		item->path_id = source->path_id;
+
 	info = (levelinfo_t *)(item + 1);
 	Atomic_StoreUInt32 (&info->type, ExtraMaps_Categorize (name, source));
 	maxlevelnamelen = q_max (maxlevelnamelen, strlen (name));
