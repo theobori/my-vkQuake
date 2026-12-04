@@ -57,7 +57,7 @@ typedef struct
 	char						 engine_name_and_ver[32];
 	long int					 timestamp;
 	char						 statistics_ver[4];
-	qboolean					 is_completed;
+	qboolean					 is_finished;
 	qboolean					 is_automatically_produced;
 	unsigned int				 deaths;
 	statistics_inputs_counters_t inputs_counters;
@@ -68,7 +68,7 @@ typedef struct
 {
 	char						 demoname[256];
 	statistics_inputs_counters_t inputs_counters;
-	qboolean					 is_completed;
+	qboolean					 is_finished;
 	qboolean					 is_recording_demo;
 	qboolean					 is_dead; // used to avoid duplicates when incrementing the deaths counter
 	unsigned int				 deaths;
