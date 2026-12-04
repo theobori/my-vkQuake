@@ -283,15 +283,14 @@ static qboolean Statistics_IsSingleplayer ()
 
 static qboolean Statistics_IsShotgunStart ()
 {
-	return (cl.items & IT_SHOTGUN) && (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
+	return /*(cl.items & IT_SHOTGUN) && */ (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
 		   (cl.items & IT_GRENADE_LAUNCHER) == 0 && (cl.items & IT_ROCKET_LAUNCHER) == 0 && (cl.items & IT_LIGHTNING) == 0 &&
 		   (cl.items & IT_SUPER_LIGHTNING) == 0 && cl.stats[STAT_HEALTH] == 100 && cl.stats[STAT_AMMO] == 25 && cl.stats[STAT_ARMOR] == 0;
 }
 
 static qboolean Statistics_IsValidMap ()
 {
-	// return strlen (cl.levelname) != 0 && strcmp (cl.mapname, "start") != 0;
-	return strcmp (cl.mapname, "start") != 0;
+	return /*strlen (cl.levelname) != 0 && */ strcmp (cl.mapname, "start") != 0;
 }
 
 static qboolean Statistics_IsPlayerAlive ()
@@ -653,10 +652,6 @@ static void Statistics_Debug_f (void)
 	Con_Printf ("statistics_current_ctx.is_automatically_stopped %d\n", statistics_current_ctx.is_automatically_stopped);
 	Con_Printf ("current cl weapon %d\n", cl.stats[STAT_ACTIVEWEAPON]);
 	Con_Printf ("is shotgun start %d\n", statistics_current_ctx.is_shotgun_start);
-
-	char maps_str[8096];
-	Statistics_Maps_GetAsString (maps_str, sizeof (maps_str));
-	Con_Printf ("maps as string '%s'\n", maps_str);
 }
 #endif
 
