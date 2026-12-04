@@ -309,11 +309,11 @@ void R_CreatePipelineLayouts ()
 			ssao_evaluate_pipelines[i].layout = ssao_evaluate_pipelines[0].layout;
 		VkDescriptorSetLayoutBinding bindings[7];
 		for (int i = 0; i < 7; ++i)
-			bindings[i] = (VkDescriptorSetLayoutBinding){
-				.binding = i,
-				.descriptorCount = 1,
-				.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
-				.descriptorType = i == 0 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE};
+			bindings[i] =
+				(VkDescriptorSetLayoutBinding){.binding = i,
+											   .descriptorCount = 1,
+											   .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
+											   .descriptorType = i == 0 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE};
 		const VkDescriptorSetLayoutCreateInfo set_info = {
 			.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = countof (bindings), .pBindings = bindings};
 		ssao_mip_set_layout.num_combined_image_samplers = 1;

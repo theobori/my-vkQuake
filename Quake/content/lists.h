@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 typedef struct filelist_item_s
 {
 	char					name[MAX_QPATH];
+	unsigned int			path_id;
 	struct filelist_item_s *next;
 } filelist_item_t;
 

@@ -1,12 +1,12 @@
 # My vkQuake fork
 
-This GitHub repository is my vkQuake fork. The main purpose of my code changes is to add features that allow statistics for each match played to be exported to JSON files and to associate a Quake demo file with each one. The main purpose of the data generated is primarily to determine which map from which game was completed and when.
+This GitHub repository is my vkQuake fork. The main purpose of my code changes is to add features that allow statistics for each singleplayer map played to be exported to JSON files and to associate a Quake demo file with each one. The main purpose of the data generated is primarily to determine which map from which game was completed and when.
 
 ## Statistics
 
 This section describes my specifications regarding the statistics features.
 
-### Generated JSON Structures
+### Generated JSON structures
 
 I won't explain each JSON field, I consider their names to be self-explanatory. The example JSON object below represents a level that has been played.
 
@@ -52,11 +52,41 @@ I won't explain each JSON field, I consider their names to be self-explanatory. 
 
 A list of items like the one above represents the levels played on a single map, such as "e1m1".
 
-### Generated Files
+### Generated files
 
-Once the statistics have been generated, the JSON data is written to files, with each file representing a single map. The names of these files follow the format `statistics_<mapname>.json`. Additionally, a Quake demo file will be created and moved to the same folder as the JSON file. All generated files are placed in a folder whose path is specified by the command-line option `-statisticsdir`.
+Once the statistics have been generated, the JSON data is written to files, with each file representing a single map. The names of these files follow the format `statistics_<mapname>.json`. Also, a file named `maps.txt` is generated, it contains every map names separated by newlines. Additionally, a Quake demo file will be created and moved to the same folder as the JSON file. All generated files are placed in subfolders named with the game name, the root folder path is specified by the command-line option `-statisticsdir`.
 
 Only vkQuake should write and edit this files.
+
+### Generated files tree
+
+Below is an example of a directory tree for the generated files.
+
+```text
+./vkquake-statistics-dir
+├── id1
+│   ├── 0f17c5a7-c689-4335-973a-901ef809efe3.dem
+│   ├── 076adbcf-8550-459b-a309-4e08dbcf762e.dem
+│   ├── ecb7ceae-bccc-4fef-84fa-6c0a200f8db4.dem
+│   ├── maps.txt
+│   ├── statistics_e1m1.json
+│   └── statistics_e2m1.json
+├── ovrridn
+│   ├── 8e3ea537-1d94-4ff1-b5b6-cbeef9fe2c05.dem
+│   ├── 390fe45f-4b88-46cc-91e1-0bf2e6921915.dem
+│   ├── db0bc75f-8c23-47ce-9815-42996d6ab591.dem
+│   ├── maps.txt
+│   ├── statistics_ovrridn.json
+│   └── statistics_ovrridn2.json
+└── ttj
+    ├── e9e4bfd8-fadc-4d1b-8c88-df901e8069c7.dem
+    ├── maps.txt
+    ├── statistics_ttj_4lt.json
+    └── statistics_ttj_mrtaufner.json
+```
+
+I opted for JSON files because they let me easily add new fields as needed. This folder structure also makes debugging easier,it's simple to understand, and it's easy to pinpoint the most recent changes. It's consistent with the folder and file organization used in Quake 1. Another option would have been to consolidate all the statistics into a single CSV file.
+
 
 ### Quake console commands
 

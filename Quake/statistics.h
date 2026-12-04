@@ -23,8 +23,14 @@
 
 #include <time.h>
 
-#define STATISTICS_JSON_FILENAME_PREFIX "statistics_"
 #define STATISTICS_VER					"1.1"
+#define STATISTICS_JSON_FILENAME_PREFIX "statistics_"
+#define STATISTICS_MAPS_STR_FILENAME	"maps.txt"
+#define STATISTICS_MAPS_STR_ID1                                    \
+	"start\ne1m1\ne1m2\ne1m3\ne1m4\n"                              \
+	"e1m5\ne1m6\ne1m7\ne1m8\ne2m1\ne2m2\ne2m3\ne2m4\ne2m5\ne2m6\n" \
+	"e2m7\ne3m1\ne3m2\ne3m3\ne3m4\ne3m5\ne3m6\ne3m7\ne4m1\ne4m2\n" \
+	"e4m3\ne4m4\ne4m5\ne4m6\ne4m7\ne4m8\nend"
 
 typedef struct
 {

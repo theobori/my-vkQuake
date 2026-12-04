@@ -18,21 +18,20 @@ const char bin[] =
 
 int main (int argc, char **argv)
 {
-	FILE *f;
-	struct stat s;
+	FILE		  *f;
+	struct stat	   s;
 	unsigned char *buf, *ptr;
-	const char *output;
-	long i, j;
+	const char	  *output;
+	long		   i, j;
 
 	if (argc != 2 && argc != 3)
 	{
 		printf ("Usage: mk_header <input> [output]\n"
-			"Default output file is \"output.h\"\n");
+				"Default output file is \"output.h\"\n");
 		return 1;
 	}
 
-	if (stat(argv[1], &s) == -1 ||
-		! S_ISREG(s.st_mode) )
+	if (stat (argv[1], &s) == -1 || !S_ISREG (s.st_mode))
 	{
 		printf ("Couldn't stat %s\n", argv[1]);
 		return 1;
@@ -44,23 +43,22 @@ int main (int argc, char **argv)
 		return 1;
 	}
 
-	buf = (unsigned char *) malloc (s.st_size);
+	buf = (unsigned char *)malloc (s.st_size);
 	if (buf == NULL)
 	{
-		printf ("Couldn't malloc %ld bytes\n",
-					(long)s.st_size);
+		printf ("Couldn't malloc %ld bytes\n", (long)s.st_size);
 		return 1;
 	}
 
 	f = fopen (argv[1], "rb");
 	if (f == NULL)
 	{
-		free(buf);
+		free (buf);
 		printf ("Couldn't open %s\n", argv[1]);
 		return 1;
 	}
 
-	if (fread (buf, 1, s.st_size, f) != (size_t) s.st_size)
+	if (fread (buf, 1, s.st_size, f) != (size_t)s.st_size)
 	{
 		fclose (f);
 		free (buf);
@@ -99,4 +97,3 @@ int main (int argc, char **argv)
 
 	return 0;
 }
-
