@@ -3138,6 +3138,8 @@ static void Host_Spawn_f (void)
 			Sys_Printf ("%s entered the game\n", host_client->name);
 
 		PR_ExecuteProgram (pr_global_struct->PutClientInServer);
+		if (svs.maxclients == 1 && !sv.loadgame)
+			Statistics_CurrentCtx_GetPtr ()->is_shotgun_start = Statistics_IsShotgunStart (host_client->edict);
 	}
 
 	Send_Spawn_Info (host_client, sv.loadgame);

@@ -276,29 +276,42 @@ static size_t Statistics_Json_GetAsString (statistics_t *statistics, char *out, 
 	return n;
 }
 
-static qboolean Statistics_IsSingleplayer ()
+static qboolean Statistics_IsSingleplayer (void)
 {
 	return !isDedicated && cl.gametype == GAME_COOP && cl.maxclients == 1;
 }
 
-static qboolean Statistics_IsShotgunStart ()
+// qboolean Statistics_IsShotgunStart (void)
+// {
+// 	Con_Printf ("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", (cl.items & IT_AXE), (cl.items & IT_SHOTGUN), (cl.items & IT_SUPER_SHOTGUN) == 0, (cl.items &
+// IT_NAILGUN) == 0, (cl.items & IT_SUPER_NAILGUN) == 0, 	(cl.items & IT_GRENADE_LAUNCHER) == 0, (cl.items & IT_ROCKET_LAUNCHER) == 0, (cl.items & IT_LIGHTNING)
+// == 0, 	(cl.items & IT_SUPER_LIGHTNING) == 0, cl.stats[STAT_HEALTH] == 100, cl.stats[STAT_SHELLS] <= 25, cl.stats[STAT_ARMOR] == 0);
+
+// 	return (cl.items & IT_SHOTGUN) && (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
+// 		   (cl.items & IT_GRENADE_LAUNCHER) == 0 && (cl.items & IT_ROCKET_LAUNCHER) == 0 && (cl.items & IT_LIGHTNING) == 0 &&
+// 		   (cl.items & IT_SUPER_LIGHTNING) == 0 && cl.stats[STAT_HEALTH] == 100 && cl.stats[STAT_SHELLS] <= 25 && cl.stats[STAT_ARMOR] == 0;
+// }
+
+qboolean Statistics_IsShotgunStart (edict_t *ent)
 {
-	return /*(cl.items & IT_SHOTGUN) && */ (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
-		   (cl.items & IT_GRENADE_LAUNCHER) == 0 && (cl.items & IT_ROCKET_LAUNCHER) == 0 && (cl.items & IT_LIGHTNING) == 0 &&
-		   (cl.items & IT_SUPER_LIGHTNING) == 0 && cl.stats[STAT_HEALTH] == 100 && cl.stats[STAT_AMMO] == 25 && cl.stats[STAT_ARMOR] == 0;
+	const int heavy = IT_SUPER_SHOTGUN | IT_NAILGUN | IT_SUPER_NAILGUN | IT_GRENADE_LAUNCHER | IT_ROCKET_LAUNCHER | IT_LIGHTNING | IT_SUPER_LIGHTNING;
+
+	int items = (int)ent->v.items;
+
+	return (items & IT_AXE) && (items & IT_SHOTGUN) && !(items & heavy) && ent->v.health == 100 && ent->v.ammo_shells <= 25 && ent->v.armorvalue == 0;
 }
 
-static qboolean Statistics_IsValidMap ()
+static qboolean Statistics_IsValidMap (void)
 {
 	return /*strlen (cl.levelname) != 0 && */ strcmp (cl.mapname, "start") != 0;
 }
 
-static qboolean Statistics_IsPlayerAlive ()
+static qboolean Statistics_IsPlayerAlive (void)
 {
 	return cl.stats[STAT_HEALTH] > 0;
 }
 
-static qboolean Statistics_IsPlayerDead ()
+static qboolean Statistics_IsPlayerDead (void)
 {
 	return !Statistics_IsPlayerAlive ();
 }
@@ -327,7 +340,6 @@ static qboolean Statistics_Start (void)
 	memset (&statistics_current_ctx.inputs_counters, 0, sizeof (statistics_inputs_counters_t));
 	statistics_current_ctx.deaths = 0;
 	statistics_current_ctx.is_dead = false;
-	statistics_current_ctx.is_shotgun_start = Statistics_IsShotgunStart ();
 
 	if (!Statistics_Demo_StartRecordWithUniqueName ())
 	{

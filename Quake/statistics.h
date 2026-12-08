@@ -85,5 +85,6 @@ void					  Statistics_AutoTryStop (void);
 qboolean				  Statistics_IsProducing (void);
 qboolean				  Statistics_Cancel (void);
 qboolean				  Statistics_IsCancelOnSuicideEnabled (void);
+qboolean				  Statistics_IsShotgunStart (edict_t *ent);
 
 #endif
