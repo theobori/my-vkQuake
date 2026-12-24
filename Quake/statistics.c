@@ -281,17 +281,6 @@ static qboolean Statistics_IsSingleplayer (void)
 	return !isDedicated && cl.gametype == GAME_COOP && cl.maxclients == 1;
 }
 
-// qboolean Statistics_IsShotgunStart (void)
-// {
-// 	Con_Printf ("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", (cl.items & IT_AXE), (cl.items & IT_SHOTGUN), (cl.items & IT_SUPER_SHOTGUN) == 0, (cl.items &
-// IT_NAILGUN) == 0, (cl.items & IT_SUPER_NAILGUN) == 0, 	(cl.items & IT_GRENADE_LAUNCHER) == 0, (cl.items & IT_ROCKET_LAUNCHER) == 0, (cl.items & IT_LIGHTNING)
-// == 0, 	(cl.items & IT_SUPER_LIGHTNING) == 0, cl.stats[STAT_HEALTH] == 100, cl.stats[STAT_SHELLS] <= 25, cl.stats[STAT_ARMOR] == 0);
-
-// 	return (cl.items & IT_SHOTGUN) && (cl.items & IT_SUPER_SHOTGUN) == 0 && (cl.items & IT_NAILGUN) == 0 && (cl.items & IT_SUPER_NAILGUN) == 0 &&
-// 		   (cl.items & IT_GRENADE_LAUNCHER) == 0 && (cl.items & IT_ROCKET_LAUNCHER) == 0 && (cl.items & IT_LIGHTNING) == 0 &&
-// 		   (cl.items & IT_SUPER_LIGHTNING) == 0 && cl.stats[STAT_HEALTH] == 100 && cl.stats[STAT_SHELLS] <= 25 && cl.stats[STAT_ARMOR] == 0;
-// }
-
 qboolean Statistics_IsShotgunStart (edict_t *ent)
 {
 	const int heavy = IT_SUPER_SHOTGUN | IT_NAILGUN | IT_SUPER_NAILGUN | IT_GRENADE_LAUNCHER | IT_ROCKET_LAUNCHER | IT_LIGHTNING | IT_SUPER_LIGHTNING;
